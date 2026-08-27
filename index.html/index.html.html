@@ -1,0 +1,1576 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PharmaCare Pro - Quản Lý Nhà Thuốc</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Thư viện quét mã vạch qua Camera -->
+    <script src="https://unpkg.com/@zxing/library@latest"></script>
+    <!-- Thư viện OCR Nhận dạng chữ viết -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+    <style>
+      .tab-content {
+        display: none;
+        opacity: 0;
+        transition: opacity 0.25s ease-in-out;
+      }
+      .tab-content.active {
+        display: block;
+        opacity: 1;
+      }
+      .modal-backdrop {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease-in-out;
+      }
+      .modal-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .modal-card {
+        transform: scale(0.95);
+        transition: transform 0.25s ease-in-out;
+      }
+      .modal-backdrop.open .modal-card {
+        transform: scale(1);
+      }
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #f1f5f9;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-50 text-slate-800 font-sans antialiased">
+    <div class="flex h-screen overflow-hidden">
+      <!-- Sidebar -->
+      <aside
+        class="w-64 bg-slate-900 text-slate-300 flex flex-col justify-between p-4 flex-shrink-0 select-none shadow-lg"
+      >
+        <div>
+          <div
+            class="flex items-center gap-3 px-2 py-4 border-b border-slate-800 mb-6"
+          >
+            <div
+              class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-white font-bold text-xl shadow-md shadow-emerald-500/20"
+            >
+              <i class="fa-solid fa-pills"></i>
+            </div>
+            <div class="overflow-hidden">
+              <h1
+                id="pharmacy-name"
+                onclick="changePharmacyName()"
+                class="font-bold text-white text-lg tracking-wide truncate cursor-pointer hover:text-emerald-400 transition-colors"
+                title="Nhấp vào đây để đổi tên"
+              >
+                PharmaCare Pro
+              </h1>
+              <p class="text-xs text-slate-400 flex items-center gap-1">
+                Quản lý nhà thuốc
+                <i class="fa-solid fa-pen text-[10px] opacity-60"></i>
+              </p>
+            </div>
+          </div>
+
+          <nav class="space-y-1">
+            <button
+              onclick="switchTab('dashboard')"
+              id="nav-dashboard"
+              class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg bg-emerald-600 text-white font-medium transition-all duration-200 shadow-sm"
+            >
+              <i class="fa-solid fa-chart-pie w-5"></i> Tổng Quan
+            </button>
+            <button
+              onclick="switchTab('inventory')"
+              id="nav-inventory"
+              class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 font-medium transition-all duration-200"
+            >
+              <i class="fa-solid fa-boxes-stacked w-5"></i> Kho Dược Phẩm
+            </button>
+            <button
+              onclick="switchTab('reports')"
+              id="nav-reports"
+              class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 font-medium transition-all duration-200"
+            >
+              <i class="fa-solid fa-receipt w-5"></i> Lịch Sử Đơn Hàng
+            </button>
+          </nav>
+        </div>
+
+        <div
+          class="border-t border-slate-800 pt-4 flex items-center gap-3 px-2"
+        >
+          <div
+            class="w-9 h-9 rounded-full bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-semibold text-sm"
+          >
+            DS
+          </div>
+          <div>
+            <p class="text-sm font-medium text-white">Dược sĩ Minh</p>
+            <p class="text-xs text-emerald-400 flex items-center gap-1">
+              <span
+                class="w-2 h-2 rounded-full bg-emerald-500 inline-block"
+              ></span>
+              Đã kết nối Cloud
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="flex-1 overflow-y-auto p-8">
+        <!-- TAB 1: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-content active space-y-8">
+          <header class="flex justify-between items-center">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">
+                Tổng Quan Hoạt Động
+              </h2>
+              <p class="text-slate-500 text-sm mt-1">
+                Theo dõi doanh thu, lợi nhuận và kho hàng realtime.
+              </p>
+            </div>
+            <button
+              onclick="openPosModal()"
+              class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-5 py-2.5 rounded-xl font-medium shadow-md shadow-emerald-600/20 flex items-center gap-2 transition-all duration-150"
+            >
+              <i class="fa-solid fa-cart-plus"></i> Tạo Đơn Bán Mới
+            </button>
+          </header>
+
+          <!-- Stat Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div
+              class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"
+            >
+              <p class="text-xs text-slate-500 font-medium">
+                Doanh Thu Hôm Nay
+              </p>
+              <h3
+                id="stat-revenue"
+                class="text-xl font-bold text-slate-900 mt-2"
+              >
+                0 ₫
+              </h3>
+            </div>
+            <div
+              class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"
+            >
+              <p class="text-xs text-slate-500 font-medium">
+                Lợi Nhuận Hôm Nay
+              </p>
+              <h3 id="stat-profit" class="text-xl font-bold text-teal-600 mt-2">
+                0 ₫
+              </h3>
+              <p
+                class="text-[11px] text-teal-600 mt-1 font-medium"
+                id="stat-profit-margin"
+              >
+                Tỷ suất: 0%
+              </p>
+            </div>
+            <div
+              class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"
+            >
+              <p class="text-xs text-slate-500 font-medium">Tổng Đơn Hàng</p>
+              <h3
+                id="stat-orders"
+                class="text-xl font-bold text-slate-900 mt-2"
+              >
+                0
+              </h3>
+            </div>
+            <div
+              class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"
+            >
+              <p class="text-xs text-slate-500 font-medium">
+                Mặt Hàng Trong Kho
+              </p>
+              <h3
+                id="stat-total-items"
+                class="text-xl font-bold text-slate-900 mt-2"
+              >
+                0
+              </h3>
+            </div>
+            <div
+              class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm"
+            >
+              <p class="text-xs text-slate-500 font-medium">Cảnh Báo Tồn Kho</p>
+              <h3
+                id="stat-low-stock"
+                class="text-xl font-bold text-rose-600 mt-2"
+              >
+                0 Thuốc
+              </h3>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div
+              class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm"
+            >
+              <h3 class="font-bold text-slate-800 text-lg mb-4">
+                Biểu Đồ Doanh Thu & Lợi Nhuận Tuần
+              </h3>
+              <div class="h-64 relative">
+                <canvas id="revenueChart"></canvas>
+              </div>
+            </div>
+            <div
+              class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm"
+            >
+              <h3 class="font-bold text-slate-800 text-lg mb-4">
+                Cảnh Báo Hàng Sắp Hết
+              </h3>
+              <div
+                id="low-stock-list"
+                class="space-y-3 max-h-64 overflow-y-auto pr-1"
+              ></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: QUẢN LÝ KHO -->
+        <section id="tab-inventory" class="tab-content space-y-6">
+          <div
+            class="flex flex-col md:flex-row justify-between md:items-center gap-4"
+          >
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">
+                Danh Mục Dược Phẩm & Tồn Kho
+              </h2>
+              <p class="text-slate-500 text-sm mt-1">
+                Quản lý mã thuốc, hoạt chất, số lượng tồn và hạn sử dụng.
+              </p>
+            </div>
+            <button
+              onclick="openMedicineModal()"
+              class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 shadow-md shadow-emerald-600/20 transition-all"
+            >
+              <i class="fa-solid fa-plus"></i> Thêm Thuốc Mới
+            </button>
+          </div>
+
+          <div
+            class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-wrap gap-4 items-center justify-between"
+          >
+            <div class="relative flex-1 min-w-[280px]">
+              <i
+                class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"
+              ></i>
+              <input
+                id="search-input"
+                oninput="filterInventory()"
+                type="text"
+                placeholder="Tìm tên thuốc, hoạt chất, SKU..."
+                class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <select
+              id="category-filter"
+              onchange="filterInventory()"
+              class="border border-slate-200 rounded-xl px-3 py-2 text-sm text-slate-600 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="">Tất cả nhóm thuốc</option>
+            </select>
+          </div>
+
+          <div
+            class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"
+          >
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr
+                    class="bg-slate-50 text-slate-500 text-xs font-semibold uppercase border-b border-slate-200/80"
+                  >
+                    <th class="p-4">Mã SKU</th>
+                    <th class="p-4">Tên Thuốc & Hoạt Chất</th>
+                    <th class="p-4">Nhóm</th>
+                    <th class="p-4">Đơn Vị</th>
+                    <th class="p-4">Giá Nhập</th>
+                    <th class="p-4">Giá Bán</th>
+                    <th class="p-4">Tồn Kho</th>
+                    <th class="p-4">Hạn Sử Dụng</th>
+                    <th class="p-4 text-center">Thao Tác</th>
+                  </tr>
+                </thead>
+                <tbody
+                  id="inventory-table-body"
+                  class="divide-y divide-slate-100 text-sm"
+                ></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: BÁO CÁO -->
+        <section id="tab-reports" class="tab-content space-y-6">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-900 tracking-tight">
+              Lịch Sử Đơn Hàng & Thanh Toán
+            </h2>
+            <p class="text-slate-500 text-sm mt-1">
+              Danh sách các hóa đơn đã giao dịch hoàn thành.
+            </p>
+          </div>
+
+          <div
+            class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden"
+          >
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr
+                    class="border-b border-slate-200/80 text-slate-500 text-xs font-semibold uppercase bg-slate-50"
+                  >
+                    <th class="p-4">Mã Đơn</th>
+                    <th class="p-4">Thời Gian</th>
+                    <th class="p-4">Sản Phẩm Mua</th>
+                    <th class="p-4">Khách Đưa</th>
+                    <th class="p-4">Lợi Nhuận</th>
+                    <th class="p-4">Tổng Tiền</th>
+                  </tr>
+                </thead>
+                <tbody
+                  id="sales-history-body"
+                  class="divide-y divide-slate-100 text-sm"
+                ></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- KHU VỰC CAMERA QUÉT CHỮ LIÊN TỤC (OCR LIVE) -->
+    <div
+      id="ocr-modal-box"
+      class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4"
+    >
+      <div
+        class="bg-slate-900 rounded-2xl p-4 w-full max-w-md border border-slate-700 shadow-2xl flex flex-col items-center space-y-3"
+      >
+        <div
+          class="flex justify-between items-center w-full text-white border-b border-slate-800 pb-2"
+        >
+          <h4 class="font-bold text-sm flex items-center gap-2">
+            <i class="fa-solid fa-camera text-blue-400"></i> Đang quét tự động
+            liên tục...
+          </h4>
+          <button
+            type="button"
+            onclick="stopOcrCamera()"
+            class="text-slate-400 hover:text-white"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div
+          class="relative w-full h-56 rounded-xl overflow-hidden border border-blue-500/50 bg-black flex items-center justify-center"
+        >
+          <video
+            id="ocr-video"
+            autoplay
+            playsinline
+            class="w-full h-full object-cover"
+          ></video>
+          <div
+            class="absolute inset-0 border-2 border-emerald-400/40 pointer-events-none flex items-center justify-center"
+          >
+            <div
+              class="w-3/4 h-1/2 border border-dashed border-emerald-400 rounded-lg flex items-center justify-center"
+            >
+              <span
+                class="bg-black/60 text-emerald-300 text-[10px] px-2 py-1 rounded"
+                >Đưa vỏ hộp vào khung</span
+              >
+            </div>
+          </div>
+        </div>
+        <div class="flex gap-2 w-full">
+          <button
+            type="button"
+            onclick="stopOcrCamera()"
+            class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl text-xs font-medium"
+          >
+            Dừng / Đóng Camera
+          </button>
+        </div>
+        <p
+          id="ocr-status"
+          class="text-xs text-emerald-400 font-mono text-center"
+        >
+          Đang tìm kiếm thông tin thuốc...
+        </p>
+      </div>
+    </div>
+
+    <!-- MODAL THÊM / SỬA THUỐC -->
+    <div
+      id="medicine-modal"
+      class="modal-backdrop fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+    >
+      <div
+        class="modal-card bg-white rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+      >
+        <div
+          class="flex justify-between items-center border-b border-slate-100 pb-3"
+        >
+          <h3 id="modal-title" class="text-lg font-bold text-slate-900">
+            Thêm Thuốc Mới
+          </h3>
+          <button
+            onclick="closeMedicineModal()"
+            class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 flex items-center justify-center"
+          >
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <form
+          id="medicine-form"
+          onsubmit="saveMedicine(event)"
+          class="space-y-3"
+        >
+          <input type="hidden" id="med-id" />
+
+          <div>
+            <label class="text-xs font-semibold text-slate-600 block mb-1"
+              >Mã SKU / Mã Vạch
+              <span class="text-slate-400 font-normal"
+                >(Tự động sinh nếu để trống)</span
+              ></label
+            >
+            <div class="flex gap-2">
+              <input
+                type="text"
+                id="med-sku"
+                placeholder="Nhập hoặc để tự động sinh mã..."
+                class="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-emerald-500 font-mono"
+              />
+              <button
+                type="button"
+                onclick="startFormBarcodeScanner()"
+                class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 flex-shrink-0"
+              >
+                <i class="fa-solid fa-barcode"></i> Quét Mã
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="form-scanner-container"
+            class="hidden bg-black rounded-xl overflow-hidden relative max-h-40 flex justify-center items-center"
+          >
+            <video
+              id="form-barcode-video"
+              class="w-full h-full object-cover"
+            ></video>
+            <button
+              type="button"
+              onclick="stopFormBarcodeScanner()"
+              class="absolute top-2 right-2 bg-rose-600 text-white p-1 px-2.5 rounded-lg text-xs"
+            >
+              Đóng Cam
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1"
+                >Tên Thuốc</label
+              >
+              <div class="flex gap-1.5">
+                <input
+                  type="text"
+                  id="med-name"
+                  required
+                  oninput="handleNameChange()"
+                  class="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  onclick="startOcrCamera('med-name')"
+                  class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2.5 rounded-xl text-xs font-medium flex-shrink-0 flex items-center justify-center gap-1"
+                  title="Quét chữ liên tục"
+                >
+                  <i class="fa-solid fa-camera"></i>
+                </button>
+              </div>
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1"
+                >Hoạt Chất</label
+              >
+              <div class="flex gap-1.5">
+                <input
+                  type="text"
+                  id="med-active"
+                  required
+                  class="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  onclick="startOcrCamera('med-active')"
+                  class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2.5 rounded-xl text-xs font-medium flex-shrink-0 flex items-center justify-center gap-1"
+                  title="Quét chữ liên tục"
+                >
+                  <i class="fa-solid fa-camera"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1"
+                >Nhóm Thuốc</label
+              >
+              <input
+                type="text"
+                id="med-category"
+                required
+                class="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1"
+                >Đơn Vị</label
+              >
+              <input
+                type="text"
+                id="med-unit"
+                required
+                class="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1"
+                >Giá Nhập (₫)</label
+              >
+              <input
+                type="text"
+                id="med-buy"
+                required
+                oninput="handlePriceInput(this)"
+                onblur="handlePriceBlur(this)"
+                onfocus="handlePriceFocus(this)"
+                placeholder="0"
+                class="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1"
+                >Giá Bán (₫)</label
+              >
+              <input
+                type="text"
+                id="med-sell"
+                required
+                oninput="handlePriceInput(this)"
+                onblur="handlePriceBlur(this)"
+                onfocus="handlePriceFocus(this)"
+                placeholder="0"
+                class="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1"
+                >Số Lượng Tồn</label
+              >
+              <input
+                type="number"
+                id="med-stock"
+                required
+                min="0"
+                class="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1"
+                >Hạn Sử Dụng</label
+              >
+              <input
+                type="text"
+                id="med-expiry"
+                required
+                placeholder="MM/YYYY"
+                class="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onclick="closeMedicineModal()"
+              class="px-4 py-2 border border-slate-200 rounded-xl text-sm font-medium hover:bg-slate-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700"
+            >
+              Lưu Thuốc
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL POS BÁN HÀNG -->
+    <div
+      id="pos-modal"
+      class="modal-backdrop fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+    >
+      <div
+        class="modal-card bg-white rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col"
+      >
+        <div
+          class="flex justify-between items-center border-b border-slate-100 pb-3"
+        >
+          <h3 class="text-lg font-bold text-slate-900">
+            Tạo Đơn Hàng & Thanh Toán
+          </h3>
+          <button
+            onclick="closePosModal()"
+            class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 flex items-center justify-center"
+          >
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <div
+          id="scanner-container"
+          class="hidden bg-black rounded-xl overflow-hidden relative max-h-48 flex justify-center items-center"
+        >
+          <video id="barcode-video" class="w-full h-full object-cover"></video>
+          <button
+            onclick="stopBarcodeScanner()"
+            class="absolute top-2 right-2 bg-rose-600 text-white p-1 px-3 rounded-lg text-xs"
+          >
+            Đóng Camera
+          </button>
+        </div>
+
+        <!-- Ô tìm kiếm & các nút quét -->
+        <div class="flex gap-2">
+          <div class="relative flex-1">
+            <i
+              class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-400 text-sm"
+            ></i>
+            <input
+              type="text"
+              id="pos-search-input"
+              list="medicine-options"
+              placeholder="Nhập tên, mã vạch hoặc dùng Camera quét..."
+              class="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              onkeydown="if (event.key === 'Enter') addToCart();"
+            />
+            <datalist id="medicine-options"></datalist>
+          </div>
+          <button
+            onclick="startOcrCamera('pos-search-input')"
+            class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-1.5"
+            title="Quét chữ liên tục"
+          >
+            <i class="fa-solid fa-camera"></i> Quét Tên
+          </button>
+          <button
+            onclick="startBarcodeScanner()"
+            class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-2.5 rounded-xl text-sm font-medium flex items-center gap-1.5"
+            title="Quét Mã Vạch"
+          >
+            <i class="fa-solid fa-barcode"></i> Mã Vạch
+          </button>
+          <button
+            onclick="addToCart()"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium flex items-center gap-1.5"
+          >
+            <i class="fa-solid fa-plus"></i> Thêm
+          </button>
+        </div>
+
+        <div
+          class="flex-1 overflow-y-auto border border-slate-200/80 rounded-xl min-h-[160px]"
+        >
+          <table class="w-full text-left border-collapse text-sm">
+            <thead
+              class="bg-slate-50 text-slate-500 font-semibold sticky top-0 border-b border-slate-200/80"
+            >
+              <tr>
+                <th class="p-3">Tên Thuốc</th>
+                <th class="p-3">Đơn Giá</th>
+                <th class="p-3 w-28">Số Lượng</th>
+                <th class="p-3">Thành Tiền</th>
+                <th class="p-3 text-center">Xóa</th>
+              </tr>
+            </thead>
+            <tbody
+              id="cart-table-body"
+              class="divide-y divide-slate-100"
+            ></tbody>
+          </table>
+        </div>
+
+        <div
+          class="border-t border-slate-100 pt-3 space-y-3 bg-slate-50 p-4 rounded-xl"
+        >
+          <div class="flex justify-between text-base font-bold text-slate-800">
+            <span>Tổng Cộng Tiền Hàng:</span>
+            <span id="pos-cart-total" class="text-emerald-600 text-lg"
+              >0 ₫</span
+            >
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1"
+                >Tiền Khách Đưa (₫)</label
+              >
+              <input
+                type="text"
+                id="pos-cash-given"
+                oninput="
+                  handlePriceInput(this);
+                  rawCashGiven = parseFormattedNumber(this.value);
+                  calculateChange();
+                "
+                onblur="handlePriceBlur(this)"
+                onfocus="handlePriceFocus(this)"
+                placeholder="0"
+                class="w-full border border-slate-200 rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-emerald-500 bg-white"
+              />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1"
+                >Tiền Thừa Trả Khách</label
+              >
+              <input
+                type="text"
+                id="pos-change-due"
+                readonly
+                value="0 ₫"
+                class="w-full border border-slate-200 bg-slate-100 rounded-xl p-2.5 text-sm font-bold text-slate-700"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onclick="closePosModal()"
+            class="px-4 py-2 border border-slate-200 rounded-xl text-sm font-medium hover:bg-slate-50"
+          >
+            Hủy Bỏ
+          </button>
+          <button
+            type="button"
+            onclick="checkoutOrder()"
+            class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium shadow-sm flex items-center gap-2"
+          >
+            <i class="fa-solid fa-check"></i> Hoàn Tất Đơn Hàng
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <canvas id="ocr-canvas" class="hidden"></canvas>
+
+    <!-- JAVASCRIPT CORE -->
+    <script>
+      const initialMedicines = [
+        {
+          id: "TH001",
+          sku: "8934567890123",
+          name: "Paracetamol Extra",
+          active: "Paracetamol 500mg",
+          category: "Thuốc giảm đau",
+          unit: "Hộp",
+          buyPrice: 45000,
+          sellPrice: 60000,
+          stock: 120,
+          expiry: "12/2027",
+        },
+        {
+          id: "TH002",
+          sku: "TH002",
+          name: "Augmentin 625mg",
+          active: "Amoxicillin",
+          category: "Thuốc kháng sinh",
+          unit: "Hộp",
+          buyPrice: 110000,
+          sellPrice: 140000,
+          stock: 4,
+          expiry: "10/2026",
+        },
+      ];
+
+      let medicines =
+        JSON.parse(localStorage.getItem("pharma_medicines")) ||
+        initialMedicines;
+      let orders = JSON.parse(localStorage.getItem("pharma_orders")) || [];
+      let cart = [];
+      let rawCashGiven = 0;
+      let revenueChart = null;
+      let codeReader = null;
+      let formCodeReader = null;
+      let ocrStream = null;
+      let activeOcrTargetId = null;
+      let ocrInterval = null;
+      let isOcrProcessing = false;
+
+      window.addEventListener("DOMContentLoaded", () => {
+        loadPharmacyName();
+        initChart();
+        refreshUI();
+      });
+
+      function loadPharmacyName() {
+        const savedName =
+          localStorage.getItem("pharma_name") || "PharmaCare Pro";
+        document.getElementById("pharmacy-name").innerText = savedName;
+        document.title = `${savedName} - Quản Lý Nhà Thuốc`;
+      }
+
+      function changePharmacyName() {
+        const currentName =
+          localStorage.getItem("pharma_name") || "PharmaCare Pro";
+        const newName = prompt("Nhập tên nhà thuốc mới:", currentName);
+        if (newName && newName.trim() !== "") {
+          localStorage.setItem("pharma_name", newName.trim());
+          loadPharmacyName();
+        }
+      }
+
+      function generateBarcode() {
+        const timestamp = Date.now().toString().slice(-6);
+        const randomNum = Math.floor(Math.random() * 90 + 10);
+        return `MED-${timestamp}${randomNum}`;
+      }
+
+      function handleNameChange() {
+        const nameInput = document.getElementById("med-name");
+        const skuInput = document.getElementById("med-sku");
+        if (nameInput.value.trim() !== "") {
+          if (!skuInput.value.trim()) {
+            skuInput.value = generateBarcode();
+          }
+        } else {
+          if (skuInput.value.startsWith("MED-")) {
+            skuInput.value = "";
+          }
+        }
+      }
+
+      function formatCurrency(amount) {
+        if (amount === undefined || amount === null || isNaN(amount))
+          return "0";
+        return Math.round(amount)
+          .toString()
+          .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      }
+
+      function parseFormattedNumber(val) {
+        if (!val) return 0;
+        const digitsOnly = val.toString().replace(/[^0-9]/g, "");
+        return digitsOnly ? parseInt(digitsOnly, 10) : 0;
+      }
+
+      function handlePriceInput(input) {
+        let raw = input.value.replace(/[^0-9]/g, "");
+        if (raw.length > 1 && raw.startsWith("0")) {
+          raw = raw.replace(/^0+/, "");
+        }
+        input.value = raw;
+      }
+
+      function handlePriceBlur(input) {
+        const val = parseFormattedNumber(input.value);
+        if (val > 0) {
+          input.value = formatCurrency(val);
+        } else {
+          input.value = "";
+        }
+      }
+
+      function handlePriceFocus(input) {
+        const val = parseFormattedNumber(input.value);
+        if (val > 0) {
+          input.value = val.toString();
+        } else {
+          input.value = "";
+        }
+      }
+
+      function saveData() {
+        localStorage.setItem("pharma_medicines", JSON.stringify(medicines));
+        localStorage.setItem("pharma_orders", JSON.stringify(orders));
+      }
+
+      function switchTab(tabId) {
+        document
+          .querySelectorAll(".tab-content")
+          .forEach((tab) => tab.classList.remove("active"));
+        document.getElementById(`tab-${tabId}`).classList.add("active");
+
+        document.querySelectorAll(".nav-btn").forEach((btn) => {
+          btn.classList.remove("bg-emerald-600", "text-white");
+          btn.classList.add("hover:bg-slate-800", "text-slate-400");
+        });
+
+        const activeBtn = document.getElementById(`nav-${tabId}`);
+        if (activeBtn) {
+          activeBtn.classList.add("bg-emerald-600", "text-white");
+          activeBtn.classList.remove("hover:bg-slate-800", "text-slate-400");
+        }
+
+        refreshUI();
+      }
+
+      function refreshUI() {
+        updateCategoryFilterOptions();
+        filterInventory();
+        renderSalesHistory();
+        updateDashboardStats();
+        updateDatalistOptions();
+      }
+
+      function updateCategoryFilterOptions() {
+        const select = document.getElementById("category-filter");
+        const currentValue = select.value;
+        const categories = [
+          ...new Set(medicines.map((m) => m.category).filter(Boolean)),
+        ];
+        select.innerHTML =
+          '<option value="">Tất cả nhóm thuốc</option>' +
+          categories.map((c) => `<option value="${c}">${c}</option>`).join("");
+        select.value = currentValue;
+      }
+
+      function updateDatalistOptions() {
+        const datalist = document.getElementById("medicine-options");
+        if (!datalist) return;
+        datalist.innerHTML = medicines
+          .map(
+            (m) =>
+              `<option value="${m.name}">[${m.sku}] - Tồn: ${m.stock} ${m.unit}</option>`,
+          )
+          .join("");
+      }
+
+      function filterInventory() {
+        const search = document
+          .getElementById("search-input")
+          .value.toLowerCase();
+        const category = document.getElementById("category-filter").value;
+
+        const filtered = medicines.filter((m) => {
+          const matchSearch =
+            m.name.toLowerCase().includes(search) ||
+            m.active.toLowerCase().includes(search) ||
+            m.sku.toLowerCase().includes(search);
+          const matchCat = category === "" || m.category === category;
+          return matchSearch && matchCat;
+        });
+
+        renderInventoryTable(filtered);
+      }
+
+      function renderInventoryTable(data) {
+        const tbody = document.getElementById("inventory-table-body");
+        tbody.innerHTML = data
+          .map(
+            (m) => `
+        <tr class="hover:bg-slate-50 transition-colors">
+          <td class="p-4 font-semibold text-slate-900 font-mono">${m.sku}</td>
+          <td class="p-4"><p class="font-semibold text-slate-800">${m.name}</p><p class="text-xs text-slate-400">${m.active}</p></td>
+          <td class="p-4"><span class="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-medium">${m.category}</span></td>
+          <td class="p-4 text-slate-600">${m.unit}</td>
+          <td class="p-4 text-slate-600">${formatCurrency(m.buyPrice)} ₫</td>
+          <td class="p-4 font-semibold text-slate-800">${formatCurrency(m.sellPrice)} ₫</td>
+          <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${m.stock <= 10 ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}">${m.stock} ${m.unit}</span></td>
+          <td class="p-4 text-slate-500 text-xs">${m.expiry}</td>
+          <td class="p-4 text-center space-x-2">
+            <button onclick="openMedicineModal('${m.id}')" class="p-1.5 text-blue-600 hover:text-blue-800"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button onclick="deleteMedicine('${m.id}')" class="p-1.5 text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>
+      `,
+          )
+          .join("");
+      }
+
+      /* --- CAMERA OCR QUÉT TỰ ĐỘNG LIÊN TỤC --- */
+      async function startOcrCamera(targetInputId) {
+        activeOcrTargetId = targetInputId;
+        const modalBox = document.getElementById("ocr-modal-box");
+        const video = document.getElementById("ocr-video");
+        const status = document.getElementById("ocr-status");
+
+        modalBox.classList.remove("hidden");
+        status.innerText = "Đang bật camera tự động quét...";
+
+        try {
+          ocrStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: "environment",
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+          });
+          video.srcObject = ocrStream;
+          status.innerText =
+            "Đang quét liên tục... Hãy đưa hộp thuốc vào khung.";
+
+          if (ocrInterval) clearInterval(ocrInterval);
+          ocrInterval = setInterval(() => {
+            runAutoOcrScan();
+          }, 1800);
+        } catch (err) {
+          alert("Không thể truy cập camera. Hãy cấp quyền trong trình duyệt!");
+          stopOcrCamera();
+        }
+      }
+
+      function stopOcrCamera() {
+        if (ocrInterval) {
+          clearInterval(ocrInterval);
+          ocrInterval = null;
+        }
+        if (ocrStream) {
+          ocrStream.getTracks().forEach((track) => track.stop());
+          ocrStream = null;
+        }
+        isOcrProcessing = false;
+        document.getElementById("ocr-modal-box").classList.add("hidden");
+      }
+
+      async function runAutoOcrScan() {
+        if (isOcrProcessing) return;
+        const video = document.getElementById("ocr-video");
+        const canvas = document.getElementById("ocr-canvas");
+        const status = document.getElementById("ocr-status");
+
+        if (!video || !video.srcObject || video.paused || video.ended) return;
+
+        isOcrProcessing = true;
+        try {
+          canvas.width = video.videoWidth || 640;
+          canvas.height = video.videoHeight || 480;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+          const {
+            data: { text },
+          } = await Tesseract.recognize(canvas, "vie+eng");
+          const cleanedText = text.replace(/[\r\n]+/g, " ").trim();
+
+          if (cleanedText && cleanedText.length > 2) {
+            const targetInput = document.getElementById(activeOcrTargetId);
+
+            if (activeOcrTargetId === "pos-search-input") {
+              const scannedLower = cleanedText.toLowerCase();
+              let bestMatch = medicines.find(
+                (m) =>
+                  scannedLower.includes(m.name.toLowerCase()) ||
+                  m.name.toLowerCase().includes(scannedLower),
+              );
+
+              if (!bestMatch) {
+                const words = scannedLower
+                  .split(/\s+/)
+                  .filter((w) => w.length > 2);
+                bestMatch = medicines.find((m) =>
+                  words.some((w) => m.name.toLowerCase().includes(w)),
+                );
+              }
+
+              if (bestMatch) {
+                targetInput.value = bestMatch.name;
+                status.innerText = `✅ Đã nhận diện thành công: ${bestMatch.name}`;
+                setTimeout(() => {
+                  stopOcrCamera();
+                  addToCart();
+                }, 300);
+                return;
+              } else {
+                status.innerText = `Đang tìm... (Nhận được: "${cleanedText.slice(0, 20)}...")`;
+              }
+            } else {
+              targetInput.value = cleanedText;
+              if (activeOcrTargetId === "med-name") {
+                handleNameChange();
+              }
+              status.innerText = `✅ Đã điền xong: ${cleanedText.slice(0, 25)}`;
+              setTimeout(() => {
+                stopOcrCamera();
+              }, 500);
+              return;
+            }
+          }
+        } catch (error) {
+          // Bỏ qua lỗi khung hình lẻ
+        } finally {
+          isOcrProcessing = false;
+        }
+      }
+
+      /* --- QUẢN LÝ THUỐC --- */
+      function openMedicineModal(id = null) {
+        const modal = document.getElementById("medicine-modal");
+        const title = document.getElementById("modal-title");
+        const form = document.getElementById("medicine-form");
+
+        form.reset();
+        stopOcrCamera();
+        stopFormBarcodeScanner();
+
+        if (id) {
+          const med = medicines.find((m) => m.id === id);
+          if (med) {
+            title.innerText = "Chỉnh Sửa Dược Phẩm";
+            document.getElementById("med-id").value = med.id;
+            document.getElementById("med-sku").value = med.sku;
+            document.getElementById("med-name").value = med.name;
+            document.getElementById("med-active").value = med.active;
+            document.getElementById("med-category").value = med.category;
+            document.getElementById("med-unit").value = med.unit;
+            document.getElementById("med-buy").value = formatCurrency(
+              med.buyPrice,
+            );
+            document.getElementById("med-sell").value = formatCurrency(
+              med.sellPrice,
+            );
+            document.getElementById("med-stock").value = med.stock;
+            document.getElementById("med-expiry").value = med.expiry;
+          }
+        } else {
+          title.innerText = "Thêm Thuốc Mới";
+          document.getElementById("med-id").value = "";
+        }
+
+        modal.classList.add("open");
+      }
+
+      function closeMedicineModal() {
+        document.getElementById("medicine-modal").classList.remove("open");
+        stopOcrCamera();
+        stopFormBarcodeScanner();
+      }
+
+      function saveMedicine(e) {
+        e.preventDefault();
+        const id = document.getElementById("med-id").value;
+        const name = document.getElementById("med-name").value.trim();
+        let sku = document.getElementById("med-sku").value.trim();
+
+        if (!sku) {
+          sku = generateBarcode();
+        }
+
+        const medData = {
+          id: id || "TH" + Date.now().toString().slice(-5),
+          sku: sku,
+          name: name,
+          active: document.getElementById("med-active").value.trim(),
+          category: document.getElementById("med-category").value.trim(),
+          unit: document.getElementById("med-unit").value.trim(),
+          buyPrice: parseFormattedNumber(
+            document.getElementById("med-buy").value,
+          ),
+          sellPrice: parseFormattedNumber(
+            document.getElementById("med-sell").value,
+          ),
+          stock: parseInt(document.getElementById("med-stock").value, 10) || 0,
+          expiry: document.getElementById("med-expiry").value.trim(),
+        };
+
+        if (id) {
+          const idx = medicines.findIndex((m) => m.id === id);
+          if (idx !== -1) medicines[idx] = medData;
+        } else {
+          medicines.unshift(medData);
+        }
+
+        saveData();
+        closeMedicineModal();
+        refreshUI();
+      }
+
+      function deleteMedicine(id) {
+        if (confirm("Bạn có chắc chắn muốn xóa thuốc này khỏi kho?")) {
+          medicines = medicines.filter((m) => m.id !== id);
+          saveData();
+          refreshUI();
+        }
+      }
+
+      function startFormBarcodeScanner() {
+        const container = document.getElementById("form-scanner-container");
+        container.classList.remove("hidden");
+
+        formCodeReader = new ZXing.BrowserMultiFormatReader();
+        formCodeReader.decodeFromVideoDevice(
+          null,
+          "form-barcode-video",
+          (result, err) => {
+            if (result) {
+              document.getElementById("med-sku").value = result.text;
+              stopFormBarcodeScanner();
+            }
+          },
+        );
+      }
+
+      function stopFormBarcodeScanner() {
+        if (formCodeReader) {
+          formCodeReader.reset();
+          formCodeReader = null;
+        }
+        document
+          .getElementById("form-scanner-container")
+          .classList.add("hidden");
+      }
+
+      /* --- POS BÁN HÀNG --- */
+      function openPosModal() {
+        cart = [];
+        rawCashGiven = 0;
+        document.getElementById("pos-search-input").value = "";
+        document.getElementById("pos-cash-given").value = "";
+        document.getElementById("pos-change-due").value = "0 ₫";
+        renderCart();
+        document.getElementById("pos-modal").classList.add("open");
+      }
+
+      function closePosModal() {
+        document.getElementById("pos-modal").classList.remove("open");
+        stopBarcodeScanner();
+        stopOcrCamera();
+      }
+
+      function addToCart() {
+        const input = document.getElementById("pos-search-input");
+        const val = input.value.trim().toLowerCase();
+        if (!val) return;
+
+        const med = medicines.find(
+          (m) =>
+            m.name.toLowerCase() === val ||
+            m.sku.toLowerCase() === val ||
+            val.includes(m.name.toLowerCase()) ||
+            m.name.toLowerCase().includes(val),
+        );
+
+        if (!med) {
+          alert(
+            "Không tìm thấy thuốc khớp trong kho. Vui lòng kiểm tra lại tên hoặc thêm vào kho trước!",
+          );
+          return;
+        }
+
+        if (med.stock <= 0) {
+          alert("Thuốc này đã HẾT HÀNG trong kho!");
+          return;
+        }
+
+        const cartItem = cart.find((c) => c.id === med.id);
+        if (cartItem) {
+          if (cartItem.qty + 1 > med.stock) {
+            alert(
+              `Số lượng vượt quá tồn kho khả dụng (${med.stock} ${med.unit})!`,
+            );
+            return;
+          }
+          cartItem.qty += 1;
+        } else {
+          cart.push({ ...med, qty: 1 });
+        }
+
+        input.value = "";
+        renderCart();
+      }
+
+      function updateCartQty(id, qty) {
+        const item = cart.find((c) => c.id === id);
+        const med = medicines.find((m) => m.id === id);
+        const newQty = parseInt(qty, 10);
+
+        if (isNaN(newQty) || newQty <= 0) {
+          cart = cart.filter((c) => c.id !== id);
+        } else if (med && newQty > med.stock) {
+          alert(`Chỉ còn tồn ${med.stock} ${med.unit} trong kho!`);
+          item.qty = med.stock;
+        } else {
+          item.qty = newQty;
+        }
+
+        renderCart();
+      }
+
+      function removeFromCart(id) {
+        cart = cart.filter((c) => c.id !== id);
+        renderCart();
+      }
+
+      function renderCart() {
+        const tbody = document.getElementById("cart-table-body");
+        let total = 0;
+
+        tbody.innerHTML = cart
+          .map((item) => {
+            const itemTotal = item.sellPrice * item.qty;
+            total += itemTotal;
+            return `
+          <tr>
+            <td class="p-3 font-semibold text-slate-800">${item.name}</td>
+            <td class="p-3 text-slate-600">${formatCurrency(item.sellPrice)} ₫</td>
+            <td class="p-3">
+              <input type="number" min="1" value="${item.qty}" onchange="updateCartQty('${item.id}', this.value)" class="w-16 border border-slate-200 rounded-lg p-1 text-center font-medium">
+            </td>
+            <td class="p-3 font-semibold text-slate-900">${formatCurrency(itemTotal)} ₫</td>
+            <td class="p-3 text-center">
+              <button onclick="removeFromCart('${item.id}')" class="text-rose-600 hover:text-rose-800 p-1"><i class="fa-solid fa-xmark"></i></button>
+            </td>
+          </tr>
+        `;
+          })
+          .join("");
+
+        document.getElementById("pos-cart-total").innerText =
+          `${formatCurrency(total)} ₫`;
+        calculateChange();
+      }
+
+      function calculateChange() {
+        const total = cart.reduce(
+          (sum, item) => sum + item.sellPrice * item.qty,
+          0,
+        );
+        const change = rawCashGiven - total;
+        const changeEl = document.getElementById("pos-change-due");
+
+        if (change >= 0) {
+          changeEl.value = `${formatCurrency(change)} ₫`;
+          changeEl.className =
+            "w-full border border-slate-200 bg-slate-100 rounded-xl p-2.5 text-sm font-bold text-emerald-600";
+        } else {
+          changeEl.value = `Thiếu ${formatCurrency(Math.abs(change))} ₫`;
+          changeEl.className =
+            "w-full border border-slate-200 bg-slate-100 rounded-xl p-2.5 text-sm font-bold text-rose-600";
+        }
+      }
+
+      function checkoutOrder() {
+        if (cart.length === 0) {
+          alert("Giỏ hàng đang trống!");
+          return;
+        }
+
+        const total = cart.reduce(
+          (sum, item) => sum + item.sellPrice * item.qty,
+          0,
+        );
+        if (rawCashGiven < total) {
+          alert("Số tiền khách đưa chưa đủ để thanh toán!");
+          return;
+        }
+
+        cart.forEach((item) => {
+          const med = medicines.find((m) => m.id === item.id);
+          if (med) med.stock -= item.qty;
+        });
+
+        const totalBuy = cart.reduce(
+          (sum, item) => sum + item.buyPrice * item.qty,
+          0,
+        );
+        const profit = total - totalBuy;
+
+        const newOrder = {
+          id: "HD" + Date.now().toString().slice(-6),
+          date: new Date().toISOString(),
+          items: [...cart],
+          total: total,
+          profit: profit,
+          cashGiven: rawCashGiven,
+          changeDue: rawCashGiven - total,
+        };
+
+        orders.unshift(newOrder);
+        saveData();
+        closePosModal();
+        refreshUI();
+      }
+
+      function startBarcodeScanner() {
+        const container = document.getElementById("scanner-container");
+        container.classList.remove("hidden");
+
+        codeReader = new ZXing.BrowserMultiFormatReader();
+        codeReader.decodeFromVideoDevice(
+          null,
+          "barcode-video",
+          (result, err) => {
+            if (result) {
+              document.getElementById("pos-search-input").value = result.text;
+              addToCart();
+              stopBarcodeScanner();
+            }
+          },
+        );
+      }
+
+      function stopBarcodeScanner() {
+        if (codeReader) {
+          codeReader.reset();
+          codeReader = null;
+        }
+        document.getElementById("scanner-container").classList.add("hidden");
+      }
+
+      function renderSalesHistory() {
+        const tbody = document.getElementById("sales-history-body");
+        tbody.innerHTML = orders
+          .map(
+            (o) => `
+        <tr class="hover:bg-slate-50 transition-colors">
+          <td class="p-4 font-bold text-slate-900">#${o.id}</td>
+          <td class="p-4 text-slate-500 text-xs">${new Date(o.date).toLocaleString("vi-VN")}</td>
+          <td class="p-4 text-slate-700 font-medium">${o.items.map((i) => `${i.name} (x${i.qty})`).join(", ")}</td>
+          <td class="p-4 text-slate-600">${formatCurrency(o.cashGiven)} ₫</td>
+          <td class="p-4 font-semibold text-teal-600">+${formatCurrency(o.profit)} ₫</td>
+          <td class="p-4 font-bold text-slate-900">${formatCurrency(o.total)} ₫</td>
+        </tr>
+      `,
+          )
+          .join("");
+      }
+
+      function updateDashboardStats() {
+        const today = new Date().toDateString();
+        const todayOrders = orders.filter(
+          (o) => new Date(o.date).toDateString() === today,
+        );
+
+        const revenue = todayOrders.reduce((sum, o) => sum + o.total, 0);
+        const profit = todayOrders.reduce((sum, o) => sum + o.profit, 0);
+        const margin = revenue > 0 ? ((profit / revenue) * 100).toFixed(1) : 0;
+
+        document.getElementById("stat-revenue").innerText =
+          `${formatCurrency(revenue)} ₫`;
+        document.getElementById("stat-profit").innerText =
+          `${formatCurrency(profit)} ₫`;
+        document.getElementById("stat-profit-margin").innerText =
+          `Tỷ suất: ${margin}%`;
+        document.getElementById("stat-orders").innerText = todayOrders.length;
+        document.getElementById("stat-total-items").innerText =
+          medicines.length;
+
+        const lowStock = medicines.filter((m) => m.stock <= 10);
+        document.getElementById("stat-low-stock").innerText =
+          `${lowStock.length} Thuốc`;
+
+        const lowStockList = document.getElementById("low-stock-list");
+        if (lowStock.length === 0) {
+          lowStockList.innerHTML =
+            '<p class="text-xs text-slate-400 italic">Kho hàng đang ở trạng thái an toàn.</p>';
+        } else {
+          lowStockList.innerHTML = lowStock
+            .map(
+              (m) => `
+          <div class="flex items-center justify-between p-2.5 bg-rose-50 border border-rose-100 rounded-xl">
+            <div>
+              <p class="text-xs font-bold text-slate-800">${m.name}</p>
+              <p class="text-[11px] text-slate-500">Mã: ${m.sku}</p>
+            </div>
+            <span class="px-2 py-1 bg-rose-200 text-rose-800 font-bold rounded-lg text-xs">Còn ${m.stock} ${m.unit}</span>
+          </div>
+        `,
+            )
+            .join("");
+        }
+
+        updateChartData();
+      }
+
+      function initChart() {
+        const ctx = document.getElementById("revenueChart").getContext("2d");
+        revenueChart = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels: ["T2", "T3", "T4", "T5", "T6", "T7", "CN"],
+            datasets: [
+              {
+                label: "Doanh Thu (₫)",
+                data: [0, 0, 0, 0, 0, 0, 0],
+                backgroundColor: "#10b981",
+                borderRadius: 6,
+              },
+              {
+                label: "Lợi Nhuận (₫)",
+                data: [0, 0, 0, 0, 0, 0, 0],
+                backgroundColor: "#0d9488",
+                borderRadius: 6,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: "bottom" } },
+            scales: { y: { beginAtZero: true } },
+          },
+        });
+      }
+
+      function updateChartData() {
+        if (!revenueChart) return;
+        const days = [1, 2, 3, 4, 5, 6, 0];
+        const now = new Date();
+
+        const weeklyRev = [0, 0, 0, 0, 0, 0, 0];
+        const weeklyProf = [0, 0, 0, 0, 0, 0, 0];
+
+        orders.forEach((o) => {
+          const d = new Date(o.date);
+          const diffDays = Math.floor((now - d) / (1000 * 60 * 60 * 24));
+          if (diffDays < 7) {
+            const dayIdx = days.indexOf(d.getDay());
+            if (dayIdx !== -1) {
+              weeklyRev[dayIdx] += o.total;
+              weeklyProf[dayIdx] += o.profit;
+            }
+          }
+        });
+
+        revenueChart.data.datasets[0].data = weeklyRev;
+        revenueChart.data.datasets[1].data = weeklyProf;
+        revenueChart.update();
+      }
+    </script>
+  </body>
+</html>
